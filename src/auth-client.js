@@ -217,6 +217,22 @@ export async function clearRemoteHistory(session) {
   });
 }
 
+export function readAdminStudents(session, searchText, pageIndex) {
+  return request('/rest/v1/rpc/quiz_admin_students', {
+    token: session.access_token,
+    method: 'POST',
+    body: { search_text: searchText, page_index: pageIndex },
+  });
+}
+
+export function readAdminAttempts(session, studentId, mode, pageIndex) {
+  return request('/rest/v1/rpc/quiz_admin_attempts', {
+    token: session.access_token,
+    method: 'POST',
+    body: { student_user_id: studentId, mode_filter: mode, page_index: pageIndex },
+  });
+}
+
 export async function requireActiveSession() {
   if (!isAuthConfigured || !AUTH_CONFIG.requireLogin) return { enabled: false, session: null, user: null };
   let active;

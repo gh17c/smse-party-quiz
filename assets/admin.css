@@ -1,0 +1,28 @@
+.admin-main { min-height: 65vh; }
+.admin-main [hidden] { display: none; }
+.admin-main :focus-visible { outline: 2px solid var(--red-800); outline-offset: 3px; }
+.admin-heading, .admin-section-header { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; }
+.admin-heading { margin-bottom: 20px; }
+.admin-heading h1 { margin: 0; font-size: clamp(1.6rem, 3.5vw, 2rem); font-weight: 600; }
+.admin-heading a { color: var(--red-800); font-size: .9375rem; text-underline-offset: 4px; }
+.admin-card { min-width: 0; margin-bottom: 20px; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--line); border-radius: 12px; background: #fffefa; }
+.admin-section-header h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.admin-section-header p, .admin-status { margin: 4px 0 0; color: var(--muted); font-size: .875rem; }
+.admin-status { margin: 14px 0 10px; }
+.admin-search, .admin-filter { display: grid; gap: 4px; min-width: 0; font-size: .875rem; }
+.admin-search > div { display: flex; gap: 8px; }
+.admin-search input { min-width: 0; width: min(14rem, 100%); padding: 8px 10px; border: 1px solid #9f9f96; border-radius: 4px; background: #fff; font: inherit; font-size: 1rem; }
+.admin-search button { flex-shrink: 0; }
+.admin-filter select { width: 9.5rem; font-size: 1rem; }
+.admin-table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; min-width: max-content; border-collapse: collapse; font-size: .9375rem; }
+.admin-table th, .admin-table td { max-width: 17rem; padding: 9px 14px; border-bottom: 1px solid var(--line); text-align: start; overflow-wrap: anywhere; }
+.admin-table th { color: var(--muted); background: #f4f1eb; font-size: .875rem; font-weight: 600; }
+.admin-table td { font-variant-numeric: tabular-nums; }
+.admin-table button { min-height: 36px; white-space: nowrap; }
+.admin-pagination { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; font-size: .875rem; color: var(--muted); }
+.admin-pagination .button { min-height: 38px; }
+@media (max-width: 550px) {
+  .admin-search, .admin-search input { width: 100%; }
+  .admin-table th, .admin-table td { padding-inline: 10px; }
+}

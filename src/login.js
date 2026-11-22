@@ -12,7 +12,7 @@ const passwordHint = document.querySelector('#register-password-hint');
 const modeButtons = [...document.querySelectorAll('[data-auth-mode]')];
 let registerMode = false;
 const returnPath = new URLSearchParams(window.location.search).get('next');
-const safeReturnPath = returnPath && /^(index|practice|test|exam)\.html(?:\?[^#\\]*)?$/.test(returnPath)
+const safeReturnPath = returnPath && /^(index|practice|test|exam|admin)\.html(?:\?[^#\\]*)?$/.test(returnPath)
   ? returnPath
   : 'index.html';
 function showStatus(message, kind = 'error') {
