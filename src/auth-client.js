@@ -34,13 +34,15 @@ function authUrl(path) {
   return `${AUTH_CONFIG.supabaseUrl.replace(/\/$/, '')}${path}`;
 }
 
-async function request(path, { token, method = 'GET', body, headers = {} } = {}) {
+async function request(path, { token, method = 'GET', body, headers = {}, count = false } = {}) {
   const response = await fetch(authUrl(path), {
     method,
+    ...(count ? { cache: 'no-store' } : {}),
     headers: {
       apikey: AUTH_CONFIG.anonKey,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(count ? { Prefer: 'count=exact' } : {}),
       ...headers,
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
@@ -51,6 +53,11 @@ async function request(path, { token, method = 'GET', body, headers = {} } = {})
     error.status = response.status;
     error.code = payload?.error_code || payload?.code;
     throw error;
+  }
+  if (count) {
+    const total = response.headers.get('content-range')?.match(/\/(\d+)$/);
+    if (!total || !Array.isArray(payload)) throw new Error('服务未返回完整的分页信息。');
+    return { attempts: payload, total: Number(total[1]) };
   }
   return payload;
 }
@@ -230,6 +237,21 @@ export function readAdminAttempts(session, studentId, mode, pageIndex) {
     token: session.access_token,
     method: 'POST',
     body: { student_user_id: studentId, mode_filter: mode, page_index: pageIndex },
+  });
+}
+
+export function readOwnAttempts(session, mode, pageIndex, pageSize) {
+  const query = new URLSearchParams({
+    select: HISTORY_COLUMNS,
+    order: 'completed_at.desc,id.desc',
+    limit: String(pageSize),
+    offset: String(pageIndex * pageSize),
+  });
+  if (mode !== 'all') query.set('mode', `eq.${mode}`);
+  // The database restricts this table to rows owned by the token's user.
+  return request(`/rest/v1/${HISTORY_TABLE}?${query}`, {
+    token: session.access_token,
+    count: true,
   });
 }
 

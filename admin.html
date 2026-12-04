@@ -23,7 +23,10 @@
     <main id="main" class="site-main admin-main">
       <div class="admin-heading">
         <h1>答题记录管理</h1>
-        <a href="index.html">返回学习平台</a>
+        <div class="admin-heading-actions">
+          <button id="admin-own-history" class="button button-quiet" type="button" hidden>我的答题记录</button>
+          <a href="index.html">返回学习平台</a>
+        </div>
       </div>
       <p id="admin-status" class="admin-status" role="status">正在验证管理员权限…</p>
       <button id="admin-retry" class="button button-quiet" type="button" hidden>重试</button>
@@ -86,6 +89,6 @@
       </div>
     </main>
     <footer class="site-footer"><div class="footer-inner"><span>东南大学材料科学与工程学院</span></div></footer>
-    <script type="module" src="src/admin.js"></script>
+    <script type="module" src="src/admin.js?v=2"></script>
   </body>
 </html>

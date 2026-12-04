@@ -1,4 +1,4 @@
-import { readAdminAttempts, readAdminStudents, requireActiveSession } from './auth-client.js';
+import { readAdminAttempts, readAdminStudents, readOwnAttempts, requireActiveSession } from './auth-client.js?v=2';
 import { isAuthConfigured } from './auth-config.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,7 +12,9 @@ const detailBody = $('admin-attempts');
 const modeSelect = $('admin-mode');
 const searchInput = $('admin-query');
 const retry = $('admin-retry');
+const ownHistory = $('admin-own-history');
 let session;
+let currentUser;
 let selected;
 let search = '';
 let rosterPage = 0;
@@ -53,6 +55,7 @@ function hideDetail() {
 
 function showError(error) {
   $('admin-content').hidden = true;
+  if (ownHistory) ownHistory.hidden = true;
   rosterBody.replaceChildren();
   hideDetail();
   const denied = error.status === 401 || error.status === 403;
@@ -61,6 +64,16 @@ function showError(error) {
     ? '当前账号没有管理员权限，或登录已过期。请使用获授权的账号重新登录。'
     : unavailable ? '管理员后台尚未启用。' : '暂时无法读取答题记录，请稍后重试。';
   retry.hidden = denied;
+}
+
+function openDetail(student) {
+  selected = student;
+  modeSelect.value = 'all';
+  $('detail-title').textContent = student.user_id === currentUser.id ? '我的答题记录' : '答题明细';
+  $('detail-student').textContent = [student.full_name, student.student_id].filter(Boolean).join(' · ');
+  $('admin-detail').hidden = false;
+  $('detail-title').focus();
+  void loadDetail(0);
 }
 
 async function loadRoster(index = 0) {
@@ -82,20 +95,14 @@ async function loadRoster(index = 0) {
       button.type = 'button';
       button.textContent = '查看';
       button.setAttribute('aria-label', `查看 ${student.full_name || ''} ${student.student_id} 的答题记录`);
-      button.addEventListener('click', () => {
-        selected = student;
-        modeSelect.value = 'all';
-        $('detail-student').textContent = [student.full_name, student.student_id].filter(Boolean).join(' · ');
-        $('admin-detail').hidden = false;
-        $('detail-title').focus();
-        void loadDetail(0);
-      });
+      button.addEventListener('click', () => openDetail(student));
       return rowOf(student.full_name || '—', student.student_id, student.attempts, student.test_attempts,
         student.latest_test_score ?? '—', dateLabel(student.last_completed_at), button);
     }));
     rosterPage = index;
     $('admin-status').hidden = true;
     $('admin-content').hidden = false;
+    if (ownHistory) ownHistory.hidden = false;
     $('roster-status').textContent = total ? `共 ${total} 名学生` : '没有符合条件的学生。';
     showPage('roster', rosterBody, index, total);
   } catch (error) {
@@ -116,7 +123,9 @@ async function loadDetail(index) {
   showPage('detail', detailBody, 0, 0);
   $('detail-status').textContent = '正在加载答题记录…';
   try {
-    const { attempts, total } = await readAdminAttempts(session, student.user_id, mode, index);
+    const { attempts, total } = student.user_id === currentUser.id
+      ? await readOwnAttempts(session, mode, index, pageSize)
+      : await readAdminAttempts(session, student.user_id, mode, index);
     if (version !== detailVersion) return;
     if (!attempts.length && total && index > 0) return loadDetail(Math.ceil(total / pageSize) - 1);
     detailBody.replaceChildren(...attempts.map((attempt) => rowOf(dateLabel(attempt.completed_at),
@@ -131,7 +140,7 @@ async function loadDetail(index) {
       $('admin-status').hidden = false;
       showError(error);
     } else {
-      $('detail-status').textContent = '暂时无法加载。请在名单中再次点击“查看”。';
+      $('detail-status').textContent = '暂时无法加载，请重新打开这份记录。';
     }
   }
 }
@@ -146,6 +155,7 @@ async function start() {
   const active = await requireActiveSession();
   if (active.redirected || active.unavailable) return;
   session = active.session;
+  currentUser = active.user;
   if (!session) {
     $('admin-status').textContent = '登录服务尚未启用。';
     return;
@@ -154,6 +164,13 @@ async function start() {
 }
 
 retry.addEventListener('click', start);
+ownHistory?.addEventListener('click', () => {
+  openDetail({
+    user_id: currentUser.id,
+    full_name: currentUser.user_metadata?.full_name || currentUser.user_metadata?.name,
+    student_id: currentUser.email?.split('@')[0],
+  });
+});
 $('admin-search').addEventListener('submit', (event) => {
   event.preventDefault();
   search = searchInput.value.trim();
