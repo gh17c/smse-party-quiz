@@ -1,5 +1,6 @@
 import { readAdminAttempts, readAdminStudents, readOwnAttempts, requireActiveSession } from './auth-client.js?v=2';
 import { isAuthConfigured } from './auth-config.js';
+import { readRankedStudents } from './admin-ranking.js';
 
 const $ = (id) => document.getElementById(id);
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {
@@ -13,10 +14,14 @@ const modeSelect = $('admin-mode');
 const searchInput = $('admin-query');
 const retry = $('admin-retry');
 const ownHistory = $('admin-own-history');
+const viewRanking = $('view-ranking');
+const viewRoster = $('view-roster');
 let session;
 let currentUser;
 let selected;
 let search = '';
+let showRanking = true;
+let rankedStudents;
 let rosterPage = 0;
 let detailPage = 0;
 let detailVersion = 0;
@@ -78,13 +83,24 @@ function openDetail(student) {
 
 async function loadRoster(index = 0) {
   const form = $('admin-search');
-  const controls = [...form.elements, $('roster-prev'), $('roster-next')];
+  const controls = [...form.elements, viewRanking, viewRoster, $('roster-prev'), $('roster-next')];
   if (searchInput.disabled) return;
   controls.forEach((control) => { control.disabled = true; });
-  $('roster-status').textContent = '正在加载学生名单…';
+  $('roster-status').textContent = showRanking ? '正在加载成绩排名…' : '正在加载学生名单…';
   retry.hidden = true;
   try {
-    const { students, total } = await readAdminStudents(session, search, index);
+    let students;
+    let total;
+    if (showRanking) {
+      rankedStudents ??= await readRankedStudents((page) => readAdminStudents(session, '', page), pageSize);
+      const query = search.toLowerCase();
+      const matches = rankedStudents.filter((student) => student.student_id.toLowerCase().includes(query)
+        || (student.full_name || '').toLowerCase().includes(query));
+      total = matches.length;
+      students = matches.slice(index * pageSize, (index + 1) * pageSize);
+    } else {
+      ({ students, total } = await readAdminStudents(session, search, index));
+    }
     if (!students.length && total && index > 0) {
       controls.forEach((control) => { control.disabled = false; });
       return loadRoster(Math.ceil(total / pageSize) - 1);
@@ -96,14 +112,20 @@ async function loadRoster(index = 0) {
       button.textContent = '查看';
       button.setAttribute('aria-label', `查看 ${student.full_name || ''} ${student.student_id} 的答题记录`);
       button.addEventListener('click', () => openDetail(student));
-      return rowOf(student.full_name || '—', student.student_id, student.attempts, student.test_attempts,
+      const rank = showRanking ? [student.rank] : [];
+      return rowOf(...rank, student.full_name || '—', student.student_id, student.attempts, student.test_attempts,
         student.latest_test_score ?? '—', dateLabel(student.last_completed_at), button);
     }));
     rosterPage = index;
     $('admin-status').hidden = true;
     $('admin-content').hidden = false;
     if (ownHistory) ownHistory.hidden = false;
-    $('roster-status').textContent = total ? `共 ${total} 名学生` : '没有符合条件的学生。';
+    $('roster-rank').hidden = !showRanking;
+    if (showRanking) $('roster-score').setAttribute('aria-sort', 'descending');
+    else $('roster-score').removeAttribute('aria-sort');
+    viewRanking.setAttribute('aria-pressed', String(showRanking));
+    viewRoster.setAttribute('aria-pressed', String(!showRanking));
+    $('roster-status').textContent = total ? `共 ${total} 名学生` : showRanking ? '没有符合条件的综合测试成绩。' : '没有符合条件的学生。';
     showPage('roster', rosterBody, index, total);
   } catch (error) {
     $('admin-status').hidden = false;
@@ -111,6 +133,8 @@ async function loadRoster(index = 0) {
   } finally {
     searchInput.disabled = false;
     form.querySelector('button').disabled = false;
+    viewRanking.disabled = false;
+    viewRoster.disabled = false;
   }
 }
 
@@ -146,6 +170,7 @@ async function loadDetail(index) {
 }
 
 async function start() {
+  rankedStudents = undefined;
   retry.hidden = true;
   $('admin-status').textContent = '正在验证管理员权限…';
   if (!isAuthConfigured) {
@@ -177,6 +202,16 @@ $('admin-search').addEventListener('submit', (event) => {
   hideDetail();
   void loadRoster();
 });
+for (const button of [viewRanking, viewRoster]) {
+  button.addEventListener('click', () => {
+    const nextView = button === viewRanking;
+    if (nextView === showRanking) return;
+    showRanking = nextView;
+    rankedStudents = undefined;
+    hideDetail();
+    void loadRoster();
+  });
+}
 $('roster-prev').addEventListener('click', () => { void loadRoster(rosterPage - 1); });
 $('roster-next').addEventListener('click', () => { void loadRoster(rosterPage + 1); });
 $('detail-prev').addEventListener('click', () => { void loadDetail(detailPage - 1); });
